@@ -850,8 +850,10 @@ const asOperator = () => asApi("", "");
     JSON.stringify({ stored: withOther.foir_calculated, rule: ruleNow }));
   t.equal("and it is lower than on salary alone", Number(withOther.foir_calculated) < Number(normal.foir_calculated), true);
 
-  // LTV: both figures named (on an approved case: since 098 a case needs a gross salary for DBR, so give it a Form 16)
+  // LTV: both figures named, on an approved case. Since 098 a case needs a gross salary (DBR) and a
+  // 30-day late payment count, which this submit path doesn't record: give it both.
   await db.query("update income_assessments set form16_monthly_equiv = 115000 where application_id = $1", [normal.application_id]);
+  await db.query("update bureau_reports set dpd_30_count_24m = 0 where application_id = $1", [normal.application_id]);
   await db.query("select fn_generate_recommendation($1)", [normal.application_id]);
   const approved = await one("select * from recommendations where application_id = $1 order by created_at desc limit 1", [normal.application_id]);
   t.equal("summary names ex-showroom and on-road LTV", /LTV [\d.]+% of ex-showroom \([\d.]+% of on-road\)/.test(approved.summary_text), true, approved.summary_text);
