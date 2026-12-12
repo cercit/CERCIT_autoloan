@@ -850,8 +850,11 @@ const asOperator = () => asApi("", "");
     JSON.stringify({ stored: withOther.foir_calculated, rule: ruleNow }));
   t.equal("and it is lower than on salary alone", Number(withOther.foir_calculated) < Number(normal.foir_calculated), true);
 
-  // LTV: both figures named
-  t.equal("summary names ex-showroom and on-road LTV", /LTV [\d.]+% of ex-showroom \([\d.]+% of on-road\)/.test(normal.summary_text), true, normal.summary_text);
+  // LTV: both figures named (on an approved case: since 098 a case needs a gross salary for DBR, so give it a Form 16)
+  await db.query("update income_assessments set form16_monthly_equiv = 115000 where application_id = $1", [normal.application_id]);
+  await db.query("select fn_generate_recommendation($1)", [normal.application_id]);
+  const approved = await one("select * from recommendations where application_id = $1 order by created_at desc limit 1", [normal.application_id]);
+  t.equal("summary names ex-showroom and on-road LTV", /LTV [\d.]+% of ex-showroom \([\d.]+% of on-road\)/.test(approved.summary_text), true, approved.summary_text);
   t.equal("ltv_calculated stays on-road", Number(normal.ltv_calculated), Math.round((600000 / 780000) * 10000) / 100);
 
   // A cut tenure that pushes FOIR over the cap goes to a person
@@ -4321,6 +4324,137 @@ const asOperator = () => asApi("", "");
   await as(HEAD97);
   await t.rejects("nobody changes a disbursed loan", () => db.query("select fn_officer_decision($1, 'REJECT', 'too late to change this one', array['Other'])", [c.application_id]), /already disbursed/);
   await operator();
+  await one("select fn_synthetic_purge() as v");
+  failures += t.report();
+}
+
+// ---------------------------------------------------------------------------
+// 098: the five rules the Aug template agreed (loan amount, net salary, DBR, 30-day DPD)
+// ---------------------------------------------------------------------------
+{
+  const t = makeChecker("agreed loan rules (098)");
+  const PM = "33333333-3333-3333-3333-333333333333";
+  const operator = async () => {
+    await db.query("reset role");
+    await asOperator();
+    await db.query("select set_config('request.jwt.claims', '', false)");
+  };
+  const as = async (sub) => {
+    await db.query("set role authenticated");
+    await asApi("authenticated", sub);
+    await db.query("select set_config('request.jwt.claims', $1, false)", [JSON.stringify({ sub, role: "authenticated" })]);
+  };
+  await operator();
+
+  const rules = (await db.query(`select rule_id, parameter, operator, threshold_value, severity_on_fail, policy_version, is_active
+      from policy_rules where rule_id in ('LOAN-AMT-MIN','LOAN-AMT-MAX','INC-NET-MIN','INC-DBR','BUR-DPD30-24M') order by rule_id`)).rows;
+  t.equal("the five rules are in, switched on, under 2026.08", rules.map((r) => [r.rule_id, r.operator, r.threshold_value, r.severity_on_fail, r.policy_version, r.is_active]), [
+    ["BUR-DPD30-24M", "LTE", "2", "REJECT", "2026.08", true],
+    ["INC-DBR", "LTE", "45", "MAYBE", "2026.08", true],
+    ["INC-NET-MIN", "GTE", "25000", "REJECT", "2026.08", true],
+    ["LOAN-AMT-MAX", "LTE", "1800000", "REJECT", "2026.08", true],
+    ["LOAN-AMT-MIN", "GTE", "100000", "REJECT", "2026.08", true],
+  ]);
+  t.equal("the engine is patched", (await one("select pg_get_functiondef('fn_run_policy_engine(uuid)'::regprocedure) like '%098: agreed rules%' as v")).v, true);
+
+  await one("select fn_synthetic_generate(1, 60) as v");
+  // a case with all its data that the engine approves, with the five rules on
+  const ids = (await db.query(`select a.id from applications a
+      where a.origin = 'SYNTHETIC'
+        and exists (select 1 from bureau_reports b where b.application_id = a.id and b.score is not null)
+        and exists (select 1 from bank_statement_analyses k where k.application_id = a.id)
+        and exists (select 1 from income_assessments i where i.application_id = a.id)`)).rows.map((r) => r.id);
+  let c = null;
+  for (const id of ids) {
+    const r = (await one("select fn_run_policy_engine($1) as v", [id])).v;
+    if (r.decision === "APPROVE") { c = id; break; }
+  }
+  t.equal("found a case the engine approves with the five rules on", c !== null, true);
+  if (c) {
+    const run = async () => (await one("select fn_run_policy_engine($1) as v", [c])).v;
+    const res = (r, id) => r.results.find((x) => x.rule_id === id);
+    const missing = (r) => r.results.filter((x) => x.rule_id === "MISSING_DATA").map((x) => x.rule_name);
+    const ok = await run();
+    t.equal("all five pass on the clean case", ["LOAN-AMT-MIN", "LOAN-AMT-MAX", "INC-NET-MIN", "INC-DBR", "BUR-DPD30-24M"].map((id) => res(ok, id)?.result),
+      ["PASS", "PASS", "PASS", "PASS", "PASS"]);
+    const app = await one("select loan_amount_requested::numeric as amt from applications where id = $1", [c]);
+    const inc = await one("select eligible_net_salary::numeric as net, form16_monthly_equiv::numeric as f16 from income_assessments where application_id = $1 order by created_at desc limit 1", [c]);
+    const bur = await one("select dpd_30_count_24m as d30, total_monthly_emi::numeric as emi from bureau_reports where application_id = $1 order by created_at desc limit 1", [c]);
+    const setApp = (v) => db.query("update applications set loan_amount_requested = $2 where id = $1", [c, v]);
+    const setInc = (col, v) => db.query(`update income_assessments set ${col} = $2 where application_id = $1`, [c, v]);
+    const setBur = (col, v) => db.query(`update bureau_reports set ${col} = $2 where application_id = $1`, [c, v]);
+
+    // Loan amount
+    await setApp(99999);
+    let r = await run();
+    t.equal("loan of 99,999: minimum loan fails, case rejected", [res(r, "LOAN-AMT-MIN")?.result, r.decision], ["FAIL", "REJECT"]);
+    await setApp(100000);
+    t.equal("loan of exactly 1,00,000 passes the minimum", res(await run(), "LOAN-AMT-MIN")?.result, "PASS");
+    await setApp(1800001);
+    r = await run();
+    t.equal("loan of 18,00,001: maximum loan fails, case rejected", [res(r, "LOAN-AMT-MAX")?.result, r.decision], ["FAIL", "REJECT"]);
+    await setApp(null);
+    r = await run();
+    t.equal("no loan amount: both loan rules skipped", [res(r, "LOAN-AMT-MIN")?.result, res(r, "LOAN-AMT-MAX")?.result], ["SKIPPED", "SKIPPED"]);
+    t.equal("and the case goes to a person, naming the loan amount once", [r.decision, missing(r)], ["MAYBE", ["Data missing: loan amount"]]);
+    await setApp(app.amt);
+
+    // Net salary
+    await setInc("eligible_net_salary", 24999);
+    r = await run();
+    t.equal("net salary 24,999: minimum salary fails, case rejected", [res(r, "INC-NET-MIN")?.result, r.decision], ["FAIL", "REJECT"]);
+    await setInc("eligible_net_salary", null);
+    r = await run();
+    t.equal("no net salary: goes to a person, not rejected", [res(r, "INC-NET-MIN")?.result, r.decision !== "REJECT", missing(r).some((m) => m.includes("net salary"))], ["SKIPPED", true, true]);
+    await setInc("eligible_net_salary", inc.net);
+
+    // DBR: (existing EMIs + this loan's EMI) / gross monthly salary
+    const gross = Number((await one("select coalesce((select avg(gross) from salary_slips where application_id = $1), $2::numeric) as g", [c, inc.f16])).g);
+    t.equal("DBR worked out on gross salary with this loan's EMI",
+      Number(res(ok, "INC-DBR")?.actual), Math.round(((Number(bur.emi ?? 0) + Number(ok.proposed_emi)) / gross) * 10000) / 100);
+    await setBur("total_monthly_emi", Math.ceil(gross * 0.46));
+    r = await run();
+    t.equal("existing EMIs above 45% of gross: DBR fails and refers, not rejects", [res(r, "INC-DBR")?.result, res(r, "INC-DBR")?.severity], ["FAIL", "MAYBE"]);
+    t.equal("the case goes to a person", r.decision, "MAYBE");
+    await setBur("total_monthly_emi", bur.emi);
+    // no slips: Form 16 / 12 is the gross
+    await db.query("delete from salary_slips where application_id = $1", [c]);
+    await setInc("form16_monthly_equiv", 1000000);
+    r = await run();
+    t.equal("no salary slips: Form 16 gross is used", Number(res(r, "INC-DBR")?.actual), Math.round(((Number(bur.emi ?? 0) + Number(r.proposed_emi)) / 1000000) * 10000) / 100);
+    await setInc("form16_monthly_equiv", null);
+    r = await run();
+    t.equal("no gross salary at all: DBR skipped, case goes to a person",
+      [res(r, "INC-DBR")?.result, r.decision, missing(r).some((m) => m.includes("gross salary"))], ["SKIPPED", "MAYBE", true]);
+    await setInc("form16_monthly_equiv", inc.f16);
+
+    // 30-day late payments in 24 months
+    await setBur("dpd_30_count_24m", 2);
+    t.equal("two 30-day late payments pass", res(await run(), "BUR-DPD30-24M")?.result, "PASS");
+    await setBur("dpd_30_count_24m", 3);
+    r = await run();
+    t.equal("a third fails and rejects", [res(r, "BUR-DPD30-24M")?.result, r.decision], ["FAIL", "REJECT"]);
+    await setBur("dpd_30_count_24m", null);
+    r = await run();
+    t.equal("no count: goes to a person, naming it",
+      [res(r, "BUR-DPD30-24M")?.result, r.decision, missing(r).some((m) => m.includes("30-day late payment count"))], ["SKIPPED", "MAYBE", true]);
+    await setBur("dpd_30_count_24m", bur.d30);
+
+    // no income check at all: 088's line names it, the new rules don't repeat it
+    await db.query("delete from income_assessments where application_id = $1", [c]);
+    r = await run();
+    t.equal("no income check: one line from 088, net salary not repeated",
+      [r.decision, missing(r).filter((m) => m.includes("net salary")).length, missing(r).some((m) => m.includes("income check"))], ["MAYBE", 0, true]);
+  }
+
+  // like any other rule, a change to one goes through a draft and approval
+  await as(PM);
+  const d = (await one("select fn_policy_rule_draft('INC-DBR', null, '40') as v")).v;
+  t.equal("a policy author can put a change to INC-DBR on a draft",
+    d.changes.some((x) => x.mine && x.rule_id === "INC-DBR" && x.threshold_value === "40"), true);
+  await one("select fn_policy_rule_draft_remove('INC-DBR') as v");
+  await operator();
+  t.equal("the live limit is unchanged until approved", (await one("select threshold_value from policy_rules where rule_id = 'INC-DBR'")).threshold_value, "45");
   await one("select fn_synthetic_purge() as v");
   failures += t.report();
 }
