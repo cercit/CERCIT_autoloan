@@ -376,8 +376,9 @@ const operatorMap: Record<string, string> = {
 
 const categoryLabel: Record<string, string> = {
   HARD_FILTER: "Age",
+  LOAN: "Loan Amount",
   BUREAU: "CIBIL",
-  INCOME: "FOIR",
+  INCOME: "Income",
   COLLATERAL: "LTV",
   BANK_STATEMENT: "Bank Statement",
   ELIGIBILITY: "Employment",
