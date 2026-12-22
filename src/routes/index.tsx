@@ -35,13 +35,13 @@ export const Route = createFileRoute("/")({
       {
         name: "description",
         content:
-          "Choose your vehicle, apply digitally and get approved in minutes. New car finance from cercit: rates from 8.99%, exact rate shown upfront, no branch visits.",
+          "A product demo of a digital car loan, from choosing the vehicle to the credit decision. Uses made-up data; cercit is not a lender.",
       },
       { property: "og:title", content: "cercit | Your new car is closer than you think" },
       {
         property: "og:description",
         content:
-          "A simpler digital journey from choosing your vehicle to driving it home. Apply in five minutes, decisions in under an hour.",
+          "A product demo of a digital car loan journey, from choosing the vehicle to the credit decision. Made-up data, not a real lender.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

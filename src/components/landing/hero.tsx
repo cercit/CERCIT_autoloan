@@ -1,15 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import {
-  ArrowRight,
-  Check,
-  ChevronDown,
-  Clock,
-  Menu,
-  Percent,
-  ShieldCheck,
-  Smartphone,
-  X,
-} from "lucide-react";
+import { ArrowRight, Check, ChevronDown, Menu, Percent, Smartphone, X } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import cockpitDark from "@/assets/cercit-cockpit-day-dark.webp";
@@ -44,8 +34,6 @@ const navLinks = [
 ] as const;
 
 const trust = [
-  { icon: ShieldCheck, title: "50,000+ customers", body: "Trusted across India" },
-  { icon: Clock, title: "Approval in ~47 min", body: "Average decision time" },
   { icon: Percent, title: "Rates from 8.99%", body: "Exact rate shown upfront" },
   { icon: Smartphone, title: "100% digital", body: "No branch visits" },
 ];
@@ -111,6 +99,7 @@ export function Hero() {
         ].join(" ")}
         onFocusCapture={() => setHeaderHidden(false)}
       >
+        <p className="demo-strip">Product demo with made-up data. cercit is not a lender.</p>
         <header className="site-header">
           <BrandLogo className="brand" height={36} />
           <nav className="desktop-nav" aria-label="Primary navigation">

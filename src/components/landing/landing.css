@@ -33,7 +33,9 @@
 .dashboard-light { position: absolute; inset: 0; z-index: -1; pointer-events: none; background: radial-gradient(circle at var(--light-x, 70%) var(--light-y, 68%), var(--h-glow), transparent 19%); transition: background 450ms ease; mix-blend-mode: screen; opacity: .65; }
 
 /* header: fixed, slides away on scroll down and back on scroll up */
-.landing-hero { --header-h: 88px; }
+.landing-hero { --header-h: 118px; }
+/* demo notice above the header: part of the shell, so its 30px is included in every --header-h */
+.demo-strip { height: 30px; margin: 0; padding: 0 12px; display: flex; align-items: center; justify-content: center; background: oklch(0.86 0.15 88); color: oklch(0.2 0.03 80); font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; }
 .header-shell { position: fixed; top: 0; left: 0; right: 0; z-index: 50; transition: transform 320ms cubic-bezier(.2,.8,.2,1); }
 .header-shell.is-hidden { transform: translateY(-100%); }
 .header-shell.is-scrolled .site-header { background: oklch(0.09 0.02 250 / 95%); box-shadow: 0 8px 28px oklch(0.02 0.02 250 / 30%); }
@@ -124,7 +126,7 @@ html:not(.dark) .hud-select { border-color: oklch(0.21 0.035 256 / 16%); }
 .rate-note { color: oklch(0.78 0.025 250); font-size: 9.5px; margin: 15px 0 0; }
 
 /* trust strip + scroll cue */
-.trust-strip { position: absolute; bottom: 0; left: 0; z-index: 2; width: min(780px, 63vw); display: grid; grid-template-columns: repeat(4,1fr); padding: 20px 5.5vw 24px; background: linear-gradient(90deg, oklch(0.04 0.02 250 / 93%), oklch(0.04 0.02 250 / 60%), transparent); }
+.trust-strip { position: absolute; bottom: 0; left: 0; z-index: 2; width: min(480px, 63vw); display: grid; grid-template-columns: repeat(2,1fr); padding: 20px 5.5vw 24px; background: linear-gradient(90deg, oklch(0.04 0.02 250 / 93%), oklch(0.04 0.02 250 / 60%), transparent); }
 .trust-strip > div { display: flex; align-items: start; gap: 9px; padding-right: 14px; }
 .trust-strip svg { color: var(--h-electric); width: 17px; height: 17px; flex: none; margin-top: 1px; }
 .trust-strip p { margin: 0; font-size: 9.5px; color: var(--h-muted); line-height: 1.5; }
@@ -221,7 +223,7 @@ html:not(.dark) .landing-footer a:focus-visible { outline-color: oklch(0.52 0.2 
 @media (max-width: 1100px) {
   .desktop-nav { display: none; }
   .site-header { height: 76px; }
-  .landing-hero { --header-h: 76px; }
+  .landing-hero { --header-h: 106px; }
   .header-actions { margin-left: auto; }
   .hero-content { grid-template-columns: .8fr 1.2fr; gap: 28px; padding-bottom: 15vh; }
   .finance-hud { padding: 18px; margin-top: max(-18vh, min(0px, calc(545px - 97vh))); }
@@ -238,7 +240,7 @@ html:not(.dark) .landing-footer a:focus-visible { outline-color: oklch(0.52 0.2 
   .hero-shade { background: linear-gradient(180deg, oklch(0.04 0.02 250 / 38%) 0%, oklch(0.05 0.025 250 / 34%) 34%, var(--h-bg) 52%, var(--h-bg) 100%), linear-gradient(90deg, oklch(0.04 0.02 250 / 58%), transparent 70%); }
   .dashboard-light { display: none; }
   .site-header { height: 68px; padding: 0 18px; background: oklch(0.05 0.02 250 / 72%); }
-  .landing-hero { --header-h: 68px; }
+  .landing-hero { --header-h: 98px; }
   .brand img { height: 30px !important; }
     .header-actions { display: none; }
   .mobile-menu { display: inline-flex; }
@@ -303,6 +305,7 @@ html:not(.dark) .landing-footer a:focus-visible { outline-color: oklch(0.52 0.2 
 
 /* lift the hero's bottom elements clear of the journey shelf */
 .trust-strip { bottom: 40px; padding-bottom: 18px; }
+@media (max-width: 760px) { .trust-strip { bottom: 0; } } /* in the page flow here, so lifting it hid the Check Eligibility button */
 .scroll-cue { bottom: 62px; }
 .hero-content { pointer-events: none; }
 .hero-copy { pointer-events: auto; }
