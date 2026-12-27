@@ -1126,7 +1126,7 @@ const asOperator = () => asApi("", "");
   t.equal("anon can read the login rules", [rules.password_min_length, rules.lockout_threshold, rules.lockout_minutes], [12, 5, 30]);
   await t.ok("wrong password on an unknown address says nothing", () => db.query("select fn_record_failed_login('nobody@example.com')"));
 
-  // Lockout after five wrong passwords
+  // Five wrong passwords are noted, not locked (099): anyone can call this, so a lock let outsiders shut staff out
   for (let i = 0; i < 4; i++) await db.query("select fn_record_failed_login('O@t.in ')");
   await db.query("reset role");
   await asOperator();
@@ -1137,8 +1137,14 @@ const asOperator = () => asApi("", "");
   await db.query("reset role");
   await asOperator();
   const locked = await one("select locked_until > now() as locked, failed_login_count as n from users where email = 'o@t.in'");
-  t.equal("fifth miss locks the account", locked, { locked: true, n: 0 });
-  t.equal("the lock is audited", (await one("select count(*)::int as n from audit_events where event_type = 'ACCOUNT_LOCKED'")).n, 1);
+  t.equal("the fifth miss does not lock the account", locked, { locked: null, n: 0 });
+  await db.query("set role anon");
+  for (let i = 0; i < 10; i++) await db.query("select fn_record_failed_login('o@t.in')");
+  await db.query("reset role");
+  await asOperator();
+  t.equal("it is noted in the audit log, once per half hour", (await one("select count(*)::int as n from audit_events where event_type = 'LOGIN_FAILURES'")).n, 1);
+  // A lock set in the database still holds
+  await db.query("update users set locked_until = now() + interval '30 minutes' where email = 'o@t.in'");
 
   await asApi("authenticated", OFFICER);
   await t.rejects("a locked officer can do nothing", () => db.query("select fn_require_permission('app.view.own')"), /account locked/);
@@ -1693,7 +1699,7 @@ const asOperator = () => asApi("", "");
   t.equal("documents checked: on to the credit check", (await act("DOCS_VERIFIED")).rows[0].v.status, "UNDER_ASSESSMENT");
 
   await as(VIEWER, "v@t.in");
-  await t.rejects("a viewer cannot decide", () => act("DECIDE", { decision: "APPROVE" }), /permission denied/);
+  await t.rejects("a viewer cannot decide", () => act("DECIDE", { decision: "APPROVE" }), /permission denied|not assigned to you/);
   await as(OFFICER, "o@t.in");
   await t.rejects("a rejection needs a reason", () => act("DECIDE", { decision: "REJECT", note: "no" }), /reason/);
   await t.rejects("approving needs the credit checks", () => act("DECIDE", { decision: "APPROVE" }), /credit checks before approving/);
@@ -4457,6 +4463,90 @@ const asOperator = () => asApi("", "");
   await one("select fn_policy_rule_draft_remove('INC-DBR') as v");
   await operator();
   t.equal("the live limit is unchanged until approved", (await one("select threshold_value from policy_rules where rule_id = 'INC-DBR'")).threshold_value, "45");
+  await one("select fn_synthetic_purge() as v");
+  failures += t.report();
+}
+
+// ---------------------------------------------------------------------------
+// 099: who decides, on what, at which terms
+// ---------------------------------------------------------------------------
+{
+  const t = makeChecker("decision guards (099)");
+  const OFFICER = "22222222-2222-2222-2222-222222222222";
+  const HEAD = "97979797-0000-0000-0000-000000000097";
+  const MANAGER = "99999999-0000-0000-0000-000000000099";
+  const operator = async () => {
+    await db.query("reset role");
+    await asOperator();
+    await db.query("select set_config('request.jwt.claims', '', false)");
+  };
+  const as = async (sub) => {
+    await db.query("set role authenticated");
+    await asApi("authenticated", sub);
+    await db.query("select set_config('request.jwt.claims', $1, false)", [JSON.stringify({ sub, role: "authenticated" })]);
+  };
+  await operator();
+  await db.query("insert into users (email, full_name, role, auth_user_id) values ('head97@t.in', 'Head 97', 'credit_head', $1), ('mgr99@t.in', 'Manager 99', 'credit_manager', $2) on conflict do nothing", [HEAD, MANAGER]);
+  await one("select fn_synthetic_generate(1, 53) as v");
+  const c = await one(`select a.id, a.application_id, a.loan_amount_requested::numeric as asked from applications a
+                       where a.origin = 'SYNTHETIC' and exists (select 1 from recommendations r where r.application_id = a.id) limit 1`);
+  const me = (await one("select id from users where auth_user_id = $1", [OFFICER])).id;
+  const other = (await one("select id from users where auth_user_id = $1", [HEAD])).id;
+  const reset = async (owner, status = "UNDER_REVIEW") => {
+    await operator();
+    await db.query("update applications set assigned_officer_id = $2, status = $3 where id = $1", [c.id, owner, status]);
+  };
+  const decide = (decision, { amount = null, rate = null, tenure = 60 } = {}) =>
+    db.query("select fn_officer_decision($1, $2, 'checked by hand, all fine', null, $3, $4, $5, 'checked by hand') as v", [c.application_id, decision, amount, rate, tenure]);
+
+  // 1. whose case
+  await reset(other);
+  await as(OFFICER);
+  await t.rejects("an officer can't decide a colleague's case", () => decide("REJECT"), /not assigned to you/);
+  await t.rejects("nor open its income", () => db.query("select fn_staff_income_detail($1)", [c.application_id]), /not assigned to you/);
+  await t.rejects("nor read its engine decision", () => db.query("select fn_engine_decision($1)", [c.id]), /not assigned to you/);
+  await t.rejects("nor save a score on it", () => db.query("select fn_record_model_scores($1, '[]'::jsonb)", [c.application_id]), /not assigned to you/);
+  await as(MANAGER);
+  await t.ok("a manager still can", () => decide("MAYBE"));
+  await reset(null);
+  await as(OFFICER);
+  await t.ok("an unassigned case is open to officers", () => decide("MAYBE"));
+  await reset(me);
+  await as(OFFICER);
+  await t.ok("and so is their own", () => decide("MAYBE"));
+
+  // 2. loan terms
+  const l = (await one("select fn_approval_limits() as v")).v;
+  t.equal("limits come from the rate grid", [l.min_rate, l.max_rate > l.min_rate, l.min_tenure, l.max_tenure], [8.99, true, 12, 96]);
+  await t.rejects("0.01% is refused", () => decide("APPROVE", { rate: 0.01 }), /rate must be between 8.99/);
+  await t.rejects("so is a rate above the grid", () => decide("APPROVE", { rate: 25 }), /rate must be between/);
+  await t.rejects("999 months is refused", () => decide("APPROVE", { rate: 9.9, tenure: 999 }), /tenure must be between/);
+  await t.rejects("more than was asked for is refused", () => decide("APPROVE", { rate: 9.9, amount: Number(c.asked) + 1 }), /not above/);
+  await t.rejects("a negative amount is refused", () => decide("APPROVE", { rate: 9.9, amount: -5 }), /more than zero/);
+  await operator();
+  t.equal("none of those changed the case", (await one("select status from applications where id = $1", [c.id])).status, "UNDER_REVIEW");
+  await as(OFFICER);
+  await t.ok("terms inside the limits go through", () => decide("APPROVE", { rate: 9.9 }));
+  await operator();
+  await db.query("update recommendations set recommended_rate = 7.5 where application_id = $1", [c.id]);
+  await reset(null);
+  await as(OFFICER);
+  await t.ok("the engine's own rate for the case is always allowed", () => decide("APPROVE", { rate: 7.5 }));
+
+  // 3. status
+  for (const st of ["DRAFT", "WITHDRAWN"]) {
+    await reset(null, st);
+    await as(HEAD);
+    await t.rejects(`a ${st.toLowerCase()} case can't be decided, even by the Head`, () => decide("APPROVE", { rate: 9.9 }), /cannot be decided/);
+  }
+
+  // 5. leftover rights
+  await operator();
+  t.equal("visitors and staff hold no leftover table rights", (await one(`select count(*)::int as n from information_schema.role_table_grants
+    where table_schema = 'public' and grantee in ('anon', 'authenticated') and privilege_type in ('TRUNCATE', 'REFERENCES', 'TRIGGER')`)).n, 0);
+  t.equal("visitors can't ask for customers", (await one("select has_table_privilege('anon', 'public.customers', 'SELECT') as v")).v, false);
+  await db.exec((await import("node:fs")).readFileSync(new URL("../../sql/099_decision_guards.sql", import.meta.url), "utf8"));
+  t.equal("running the whole file twice adds nothing", (await one("select count(*)::int as n from pg_proc where prosrc ~ '099: whose case[\\s\\S]*099: whose case'")).n, 0);
   await one("select fn_synthetic_purge() as v");
   failures += t.report();
 }

@@ -67,6 +67,7 @@ const ACTIVITY_TEXT: Record<string, string> = {
   LOGIN: "Signed in",
   LOGIN_FAILED: "Failed sign-in",
   ACCOUNT_LOCKED: "Account locked",
+  LOGIN_FAILURES: "Repeated wrong passwords",
   ACCOUNT_UNLOCKED: "Account unlocked",
   USER_CREATED: "Added a staff login",
   USER_CHANGED: "Changed a staff login",

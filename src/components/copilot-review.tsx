@@ -31,7 +31,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { submitOfficerDecision } from "@/lib/api";
+import { getRateLimits, submitOfficerDecision } from "@/lib/api";
 import { getCurrentUser, isDemoMode } from "@/lib/auth";
 import { can, useMyRights } from "@/lib/permissions";
 import { isSupabaseConfigured } from "@/lib/supabase";
@@ -122,8 +122,16 @@ export function CopilotReview({
   const [amount, setAmount] = useState(String(app.loanAmount));
   // The engine's rate for this case (8.99% approve, 9.9% refer). It was missing from the list, so the box showed blank.
   const engineRate = String(app.rate || (app.recommendation === "Approve" ? 8.99 : 9.9));
-  const rateOptions = Array.from(new Set(["8.75", "8.99", "9.25", "9.5", "9.75", "9.9", "10.25", "11.5", engineRate]))
-    .sort((x, y) => Number(x) - Number(y));
+  // Only rates the database accepts (099): inside the rate grid's limits, or the engine's own rate.
+  const [limits, setLimits] = useState<{ min: number; max: number } | null>(null);
+  useEffect(() => {
+    void getRateLimits().then(setLimits).catch(() => setLimits(null));
+  }, []);
+  const lowest = limits?.min ?? 8.99;
+  const highest = limits?.max ?? 11.15;
+  const rateOptions = Array.from(
+    new Set([lowest, 8.99, 9.25, 9.5, 9.75, 9.9, 10.25, 10.5, 11, highest].filter((r) => r >= lowest && r <= highest).map(String).concat(engineRate)),
+  ).sort((x, y) => Number(x) - Number(y));
   const [rate, setRate] = useState(engineRate);
   const [rateReason, setRateReason] = useState("");
   // When the checks run on this page the engine's rate can change; follow it unless a rate was picked.

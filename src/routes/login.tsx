@@ -186,11 +186,11 @@ function StaffLogin() {
 
       const result = await signIn(email, password);
       if (result.error) {
-        // Only a wrong password counts towards the lockout, not a network fault.
+        // Only a wrong password is counted, not a network fault.
         if (/invalid login credentials/i.test(result.error)) {
           await recordFailedLogin(normalized);
           setError(
-            'Wrong email or password. After 5 wrong tries in a row the account locks for 30 minutes. Added by an admin and never set a password? Use "Email me a code instead".',
+            'Wrong email or password. Added by an admin and never set a password? Use "Email me a code instead".',
           );
         } else {
           setError(result.error);

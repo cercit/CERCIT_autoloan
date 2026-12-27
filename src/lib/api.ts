@@ -798,6 +798,15 @@ export type OfficerDecisionResult = {
 };
 
 /** The database's reason, in words an officer can act on. Throws on failure. */
+/** The lowest and highest rate an approval may carry (sql/099); null when it can't be read. */
+export async function getRateLimits(): Promise<{ min: number; max: number } | null> {
+  if (!isSupabaseConfigured || isDemoMode()) return null;
+  const { data } = await supabase.rpc("fn_approval_limits");
+  const min = Number(data?.min_rate);
+  const max = Number(data?.max_rate);
+  return min > 0 && max > 0 ? { min, max } : null;
+}
+
 export async function submitOfficerDecision(
   input: OfficerDecisionInput
 ): Promise<OfficerDecisionResult> {

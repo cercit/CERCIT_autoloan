@@ -117,7 +117,7 @@ export async function checkLogin(): Promise<LoginCheck> {
   return { allowed: true, idleTimeoutMinutes: r.idle_timeout_minutes };
 }
 
-/** Counts a wrong password towards the lockout. Silent by design: it never says whether the address exists. */
+/** Counts a wrong password; five in a row are noted in the audit log (099). Silent by design: it never says whether the address exists. */
 export async function recordFailedLogin(email: string): Promise<void> {
   try { await supabase.rpc("fn_record_failed_login", { p_email: email.trim().toLowerCase() }); } catch {}
 }
