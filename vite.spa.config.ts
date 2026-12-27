@@ -1,6 +1,7 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
+import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import tsconfigPaths from "vite-tsconfig-paths";
 
 // # reason: vite config: library rollup manualChunks; function syntax
@@ -12,7 +13,19 @@ const base = process.env["SPA_BASE"] ?? (process.env["CF_PAGES"] ? "/" : "/CERCI
 
 export default defineConfig({
   base,
-  plugins: [react(), tailwindcss(), tsconfigPaths()],
+  // Each page is its own download, so signing in no longer fetches the whole app.
+  // The splitter must build its own route list; that goes to a scratch file, because the
+  // real src/routeTree.gen.ts is written by the main config.
+  plugins: [
+    tanstackRouter({
+      target: "react",
+      autoCodeSplitting: true,
+      generatedRouteTree: "./node_modules/.tmp/spa-routeTree.gen.ts",
+    }),
+    react(),
+    tailwindcss(),
+    tsconfigPaths(),
+  ],
   build: {
     outDir: "dist",
     rollupOptions: {
@@ -22,12 +35,8 @@ export default defineConfig({
           if (id.includes("node_modules/react") || id.includes("node_modules/react-dom"))
             return "vendor";
           if (id.includes("node_modules/@tanstack/react-router")) return "router";
-          if (id.includes("node_modules/recharts") || id.includes("node_modules/d3-"))
-            return "charts";
-          if (
-            id.includes("node_modules/@radix-ui/") ||
-            id.includes("node_modules/lucide-react")
-          )
+          // No group for the charts: it swallowed React, so every page had to fetch it.
+          if (id.includes("node_modules/@radix-ui/") || id.includes("node_modules/lucide-react"))
             return "ui";
         },
       },
