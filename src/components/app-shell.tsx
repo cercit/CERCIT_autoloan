@@ -16,7 +16,7 @@ import {
   Users2,
   X,
   Inbox,
-  Wallet, BrainCircuit } from "lucide-react";
+  Wallet, BrainCircuit, Activity } from "lucide-react";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 
 import { BrandLogo } from "@/components/brand";
@@ -72,6 +72,7 @@ const nav: {
   { to: "/organisation", label: "Organisation", icon: Landmark },
   { to: "/models", label: "Risk models", icon: BrainCircuit },
   { to: "/audit-log", label: "Audit Log", icon: Clock },
+  { to: "/health", label: "App health", icon: Activity },
 ];
 
 function Logo() {

@@ -18,6 +18,7 @@ import { Route as CheckEligibilityRouteImport } from './routes/check-eligibility
 import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as DocumentChecksRouteImport } from './routes/document-checks'
 import { Route as EmployersRouteImport } from './routes/employers'
+import { Route as HealthRouteImport } from './routes/health'
 import { Route as LegalRouteImport } from './routes/legal'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as ModelsRouteImport } from './routes/models'
@@ -83,6 +84,11 @@ const DocumentChecksRoute = DocumentChecksRouteImport.update({
 const EmployersRoute = EmployersRouteImport.update({
   id: '/employers',
   path: '/employers',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const HealthRoute = HealthRouteImport.update({
+  id: '/health',
+  path: '/health',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LegalRoute = LegalRouteImport.update({
@@ -203,6 +209,7 @@ export interface FileRoutesByFullPath {
   '/dashboard': typeof DashboardRoute
   '/document-checks': typeof DocumentChecksRoute
   '/employers': typeof EmployersRoute
+  '/health': typeof HealthRoute
   '/legal': typeof LegalRoute
   '/login': typeof LoginRoute
   '/models': typeof ModelsRoute
@@ -235,6 +242,7 @@ export interface FileRoutesByTo {
   '/dashboard': typeof DashboardRoute
   '/document-checks': typeof DocumentChecksRoute
   '/employers': typeof EmployersRoute
+  '/health': typeof HealthRoute
   '/legal': typeof LegalRoute
   '/login': typeof LoginRoute
   '/models': typeof ModelsRoute
@@ -268,6 +276,7 @@ export interface FileRoutesById {
   '/dashboard': typeof DashboardRoute
   '/document-checks': typeof DocumentChecksRoute
   '/employers': typeof EmployersRoute
+  '/health': typeof HealthRoute
   '/legal': typeof LegalRoute
   '/login': typeof LoginRoute
   '/models': typeof ModelsRoute
@@ -302,6 +311,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/document-checks'
     | '/employers'
+    | '/health'
     | '/legal'
     | '/login'
     | '/models'
@@ -334,6 +344,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/document-checks'
     | '/employers'
+    | '/health'
     | '/legal'
     | '/login'
     | '/models'
@@ -366,6 +377,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/document-checks'
     | '/employers'
+    | '/health'
     | '/legal'
     | '/login'
     | '/models'
@@ -399,6 +411,7 @@ export interface RootRouteChildren {
   DashboardRoute: typeof DashboardRoute
   DocumentChecksRoute: typeof DocumentChecksRoute
   EmployersRoute: typeof EmployersRoute
+  HealthRoute: typeof HealthRoute
   LegalRoute: typeof LegalRoute
   LoginRoute: typeof LoginRoute
   ModelsRoute: typeof ModelsRoute
@@ -485,6 +498,13 @@ declare module '@tanstack/react-router' {
       path: '/employers'
       fullPath: '/employers'
       preLoaderRoute: typeof EmployersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/health': {
+      id: '/health'
+      path: '/health'
+      fullPath: '/health'
+      preLoaderRoute: typeof HealthRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/legal': {
@@ -647,6 +667,7 @@ const rootRouteChildren: RootRouteChildren = {
   DashboardRoute: DashboardRoute,
   DocumentChecksRoute: DocumentChecksRoute,
   EmployersRoute: EmployersRoute,
+  HealthRoute: HealthRoute,
   LegalRoute: LegalRoute,
   LoginRoute: LoginRoute,
   ModelsRoute: ModelsRoute,

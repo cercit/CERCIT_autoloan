@@ -88,6 +88,7 @@ export const PAGE_RIGHTS: Record<string, { any: string[]; all?: string[] }> = {
   "/organisation": { any: ["org.manage"] },
   "/models": { any: ["model.view", "model.approve"] },
   "/audit-log": { any: ["audit.view"] },
+  "/health": { any: ["audit.view", "model.view"] },
 };
 
 /** Whether the person may open the page at this address (pages not listed are open to all staff). */

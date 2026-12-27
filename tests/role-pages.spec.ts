@@ -40,6 +40,7 @@ const PAGES = [
   "/roles",
   "/organisation",
   "/audit-log",
+  "/health",
 ];
 
 // Text that only the built-in sample data contains

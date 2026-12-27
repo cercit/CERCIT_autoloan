@@ -22,6 +22,7 @@ const STAFF_PAGES = [
   "/employers",
   "/rate-grid",
   "/audit-log",
+  "/health",
   "/organisation",
 ];
 
