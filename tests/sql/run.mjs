@@ -4461,6 +4461,66 @@ const asOperator = () => asApi("", "");
   failures += t.report();
 }
 
+// ---------------------------------------------------------------------------
+// 100: app health
+// ---------------------------------------------------------------------------
+{
+  const t = makeChecker("app health (100)");
+  const OFFICER = "22222222-2222-2222-2222-222222222222";
+  const HEAD = "97979797-0000-0000-0000-000000000097"; // Credit Head (section 097)
+  const operator = async () => {
+    await db.query("reset role");
+    await asOperator();
+    await db.query("select set_config('request.jwt.claims', '', false)");
+  };
+  const as = async (sub) => {
+    await db.query("set role authenticated");
+    await asApi("authenticated", sub);
+    await db.query("select set_config('request.jwt.claims', $1, false)", [JSON.stringify({ sub, role: "authenticated" })]);
+  };
+  const send = (rows) => one("select fn_record_app_metrics($1::jsonb) as n", [JSON.stringify(rows)]);
+  await operator();
+  await db.query("insert into users (email, full_name, role, auth_user_id) values ('head97@t.in', 'Head 97', 'credit_head', $1) on conflict do nothing", [HEAD]);
+  await db.query("delete from app_metrics");
+
+  await as(OFFICER);
+  t.equal("an officer's browser saves its timings", (await send([
+    { kind: "page", name: "/applications/$id", ms: 1000, ok: true },
+    { kind: "page", name: "/applications/$id", ms: 3000, ok: true },
+    { kind: "call", name: "fn_officer_decision", ms: 200.4, ok: true, kb: 2 },
+    { kind: "call", name: "fn_officer_decision", ms: 999999, ok: false },
+  ])).n, 4);
+  t.equal("odd rows are left out", (await send([
+    { kind: "other", name: "x", ms: 1 }, { kind: "call", name: "bad name <script>", ms: 1 }, { kind: "call", name: "fn_x", ms: "abc" }, { kind: "call", name: "fn_x", ms: 1, ok: "maybe" },
+  ])).n, 0);
+  await t.rejects("51 rows are refused", () => send(Array.from({ length: 51 }, () => ({ kind: "call", name: "fn_x", ms: 1 }))), /at most 50/);
+  await t.rejects("an officer can't open the health figures", () => db.query("select fn_app_health(7)"), /permission denied/);
+  await t.rejects("nobody reads the table directly", () => db.query("select * from app_metrics"), /permission denied/);
+  await as("12121212-0000-0000-0000-000000000012");
+  await t.rejects("a login that isn't staff can't save timings", () => send([{ kind: "call", name: "fn_x", ms: 1 }]), /staff sign-in required/);
+  await db.query("reset role");
+  await asApi("anon");
+  await db.query("set role anon");
+  await t.rejects("nor can a visitor", () => send([]), /permission denied/);
+
+  await operator();
+  await db.query("insert into app_metrics (at, kind, name, ms) values (now() - interval '10 days', 'page', '/applications/$id', 500)");
+  await as(HEAD);
+  const h = (await one("select fn_app_health(7) as v")).v;
+  const page = h.timings.find((x) => x.kind === "page");
+  const call = h.timings.find((x) => x.name === "fn_officer_decision");
+  t.equal("the Head sees typical, slow and worst times", [page.count, page.typical_ms, page.slow_ms, page.worst_ms], [2, 2000, 2900, 3000]);
+  t.equal("against the period before", [page.prior_count, page.prior_typical_ms], [1, 500]);
+  t.equal("failures are counted and times are capped at 2 minutes", [call.count, call.failed, call.worst_ms], [2, 1, 120000]);
+  t.equal("one day in the trend", [h.trend.length, h.trend[0].page_ms, h.trend[0].failed], [1, 2000, 1]);
+  await operator();
+  const apps = (await one("select count(*)::int as n from applications")).n;
+  t.equal("record counts match the tables", [h.records.length, h.records.find((r) => r.name === "Applications").total], [6, apps]);
+  t.equal("database size, server time and jobs come back", [h.database_mb > 0, h.server_ms >= 0, Array.isArray(h.jobs)], [true, true, true]);
+  await db.query("delete from app_metrics");
+  failures += t.report();
+}
+
 await db.close();
 if (failures) {
   console.log(`\n${failures} SQL test(s) failed`);
