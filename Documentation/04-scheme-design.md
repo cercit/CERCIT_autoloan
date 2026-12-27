@@ -78,24 +78,24 @@ The first scheme design (`docs/scheme_design_template.xlsx`, Aug 2026) next to w
 
 | Area | Parameter | Aug 2026 template | Live now |
 |---|---|---|---|
-| Loan structure | Min loan amount | Rs 1,00,000 | Not an engine rule yet |
-| Loan structure | Max loan amount | Rs 18,00,000 | Not an engine rule yet |
+| Loan structure | Min loan amount | Rs 1,00,000 | Rs 1,00,000 (rule LOAN-AMT-MIN, reject; since 27 Dec 2026) |
+| Loan structure | Max loan amount | Rs 18,00,000 | Rs 18,00,000 (rule LOAN-AMT-MAX, reject; since 27 Dec 2026) |
 | Loan structure | Min tenure | 12 months | Not an engine rule yet |
 | Loan structure | Max tenure | 96 months | 96 (Approve band), 84 (Maybe band); capped by category: A 84, B 84, C 60 |
 | Loan structure | LTV base | Ex-showroom price | Ex-showroom price (same) |
 | Loan structure | Max LTV | 120% | 120% (rule COL-LTV, Approve band); Maybe band 100%; category caps A 120, B 110, C 90 |
 | Loan structure | Min down payment | 0% | 0% when 120% LTV applies |
-| Income | Min net salary | Rs 25,000 a month | Not an engine rule yet |
+| Income | Min net salary | Rs 25,000 a month | Rs 25,000 (rule INC-NET-MIN, reject; since 27 Dec 2026) |
 | Income | FOIR denominator | Net salary, no bonus | Net income (same) |
 | Income | Max FOIR | 50% | 50% (rule INC-FOIR, Approve band); Maybe band 45% |
-| Income | Max DBR | 45% | Not an engine rule yet |
+| Income | Max DBR | 45% | 45% of gross salary, this loan's EMI included (rule INC-DBR, sends to Maybe; since 27 Dec 2026) |
 | Income | Variable income counted | 20% of 6-month average | Not an engine rule yet |
 | Income | EMIs ending in 2-3 months | Exclude from FOIR | Recorded as bureau_summary.emi_ending_3m |
 | Bureau | CIBIL 750+ | Approve at 8.99% | Approve band 750-900 at 8.99% (same) |
 | Bureau | CIBIL 650-749 | Maybe at 9.9% | Maybe band 650-749 at 9.9% (same) |
 | Bureau | CIBIL below 650 | Reject | Reject (rule BUR-SCORE-MIN) |
 | Bureau | Max DPD, 12 months | 0 | 0 (rule BUR-DPD-12M, reject) |
-| Bureau | Max DPD, 24 months | 30 days, 2 times; any 60+ = reject | Any 60+ DPD = reject (BUR-DPD-60); 30-day count recorded but not a rule |
+| Bureau | Max DPD, 24 months | 30 days, 2 times; any 60+ = reject | Same: any 60+ DPD = reject (BUR-DPD-60); more than two 30-day late payments = reject (BUR-DPD30-24M, since 27 Dec 2026) |
 | Bureau | Max enquiries, 90 days | 3 | 3 (rule BUR-ENQUIRY, sends to Maybe) |
 | Bureau | Max active loans | 3 | 3 (rule BUR-ACTIVE, sends to Maybe) |
 | Bureau | Write-off / settled, 5 years | 0 | 0 (rules BUR-WRITEOFF and BUR-SETTLED, reject) |
