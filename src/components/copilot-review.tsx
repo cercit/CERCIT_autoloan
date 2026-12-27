@@ -91,7 +91,16 @@ function Collapsible({
   );
 }
 
-export function CopilotReview({ app, manager = false }: { app: Application; manager?: boolean }) {
+export function CopilotReview({
+  app,
+  manager = false,
+  onRefresh,
+}: {
+  app: Application;
+  manager?: boolean;
+  /** reads the case again after the credit checks have run */
+  onRefresh: () => Promise<unknown>;
+}) {
   const navigate = useNavigate();
   // C2: the income sources, bureau metrics, document list, cross-checks, override history
   // and activity below are sample records. They show in sample mode only; on the live site
@@ -117,6 +126,12 @@ export function CopilotReview({ app, manager = false }: { app: Application; mana
     .sort((x, y) => Number(x) - Number(y));
   const [rate, setRate] = useState(engineRate);
   const [rateReason, setRateReason] = useState("");
+  // When the checks run on this page the engine's rate can change; follow it unless a rate was picked.
+  const [seenEngineRate, setSeenEngineRate] = useState(engineRate);
+  if (seenEngineRate !== engineRate) {
+    setSeenEngineRate(engineRate);
+    if (rate === seenEngineRate) setRate(engineRate);
+  }
   const [tenure, setTenure] = useState(String(app.tenure));
   const [remarks, setRemarks] = useState("");
   const [rejectReason, setRejectReason] = useState("");
@@ -172,8 +187,9 @@ export function CopilotReview({ app, manager = false }: { app: Application; mana
       const res = await submitOfficerDecision(payload);
       if (!res.decisionRecorded) {
         // 095: the credit checks had not run; they have now. Show the result before deciding.
+        // The case is read again in place, so what the person typed stays.
         toast.info(res.message, { duration: 8000 });
-        setTimeout(() => window.location.reload(), 2500);
+        await onRefresh();
         return;
       }
       if (finalDecision === "MAYBE") {

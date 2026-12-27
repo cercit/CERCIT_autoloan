@@ -1,12 +1,12 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import { AppShell } from "@/components/app-shell";
 import { CopilotReview } from "@/components/copilot-review";
 import { ManagerDecisionPanel } from "@/components/manager-decision-panel";
 import { Button } from "@/components/ui/button";
-import { getApplication } from "@/lib/api";
+import { getApplication, refreshApplication } from "@/lib/api";
 import type { Application } from "@/lib/mock-data";
 
 export const Route = createFileRoute("/applications/$id/manager-review")({
@@ -33,11 +33,16 @@ function ManagerReview() {
   const [app, setApp] = useState<Application | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
 
+  const load = useCallback(
+    () =>
+      getApplication(id)
+        .then((result) => (result ? setApp(result) : setLoadError("application not found")))
+        .catch((e: Error) => setLoadError(e.message)),
+    [id],
+  );
   useEffect(() => {
-    getApplication(id)
-      .then((result) => (result ? setApp(result) : setLoadError("application not found")))
-      .catch((e: Error) => setLoadError(e.message));
-  }, [id]);
+    void load();
+  }, [load]);
 
   if (!app) {
     return (
@@ -61,7 +66,14 @@ function ManagerReview() {
       }
     >
       <div className="space-y-6">
-        <CopilotReview app={app} manager />
+        <CopilotReview
+          app={app}
+          manager
+          onRefresh={() => {
+            refreshApplication(id);
+            return load();
+          }}
+        />
         <ManagerDecisionPanel app={app} />
       </div>
     </AppShell>

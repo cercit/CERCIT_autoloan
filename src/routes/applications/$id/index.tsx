@@ -322,7 +322,7 @@ function ApplicationDetail() {
         <TabsContent value="overview" className="space-y-4">
           <EngineDecisionCard applicationId={app.id} />
           <EmployerCard applicationId={app.id} />
-          <CopilotReview app={app} />
+          <CopilotReview app={app} onRefresh={loadApp} />
         </TabsContent>
 
         <TabsContent value="documents" className="space-y-4">
