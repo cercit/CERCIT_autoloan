@@ -31,6 +31,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { AssignCase } from "@/components/assign-case";
 import { getRateLimits, submitOfficerDecision } from "@/lib/api";
 import { getCurrentUser, isDemoMode } from "@/lib/auth";
 import { can, useMyRights } from "@/lib/permissions";
@@ -269,6 +270,10 @@ export function CopilotReview({
           )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          {/* 101: a manager or the Head decides who works on the case */}
+          {canDecide && !decided && !result && can(rights, "app.view.team", "app.view.all") && (
+            <AssignCase applicationId={app.id} onAssigned={onRefresh} />
+          )}
           {sample
             ? manager && <Pill tone="primary">Delegation authority: up to Rs 25,00,000</Pill>
             : canDecide && myLimit !== undefined && (

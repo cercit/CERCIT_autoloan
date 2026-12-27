@@ -81,6 +81,7 @@ Order matters: each file assumes the ones above it are already in.
 | 098 | `098_agreed_loan_rules.sql` | ✅ 27 Dec 2026 | Five agreed rules: loan Rs 1-18 lakh, net salary at least Rs 25,000, DBR at most 45% (Maybe), at most two 30-day late payments in 24 months. Checked live: 5 rules active, engine patched, 088 and 090 still there |
 | 099 | `099_decision_guards.sql` | ✅ 27 Dec 2026, checked live | Officers held to their own and unassigned cases in every case function; approval and offer terms held to the rate grid; only submitted cases decided; wrong passwords noted, not locked; leftover table rights removed |
 | 100 | `100_app_health.sql` | ✅ 27 Dec 2026 | Page and call timings, and the App health page's figures. Checked live: table closed to direct reading, visitors refused, report runs. |
+| 101 | `101_assign_case.sql` | not run yet | A manager or the Head assigns a case to an officer, or takes it back; written to the audit log. Until it runs, the case page doesn't show the control |
 | 091b | `optional/091b_pii_key_remove_copy.sql` | ☑ run 3 Nov; checked live | Old copy of the PII key removed from app_secrets; key now only in Supabase Vault (and Sameer's own saved copy). Check: 0 copies left, Vault holds it, 50 of 50 sampled mobiles decrypt. |
 | 020 | `020_lock_policy_tables.sql` | ⏸ held | Makes the policy tables read-only through the API. This switches off the toggles on the Policy Rules screen, so it waits until Credit control (CC2.1) replaces them |
 

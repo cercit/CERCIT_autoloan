@@ -44,6 +44,8 @@ const ACTIVITY_TEXT: Record<string, string> = {
   DECISION_GENERATED: "Engine recommendation",
   ENGINE_DECISION: "Server engine decision",
   OFFICER_DECISION: "Recorded a decision",
+  DECISION_CHANGED: "Changed a decision",
+  CASE_ASSIGNED: "Assigned a case",
   DECISION_OVERRIDE: "Overrode a decision",
   DOCUMENT_UPLOADED: "Uploaded a document",
   DETAILS_CONFIRMED: "Confirmed their details",

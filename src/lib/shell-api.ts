@@ -57,6 +57,8 @@ const EVENT_TEXT: Record<string, { title: string; type: NotificationItem["type"]
   ENGINE_DECISION: { title: "Engine recommendation ready", type: "success" },
   DECISION_GENERATED: { title: "Engine recommendation ready", type: "success" },
   OFFICER_DECISION: { title: "Officer recorded a decision", type: "success" },
+  DECISION_CHANGED: { title: "Credit Head changed a decision", type: "warning" },
+  CASE_ASSIGNED: { title: "Case assigned", type: "info" },
   OFFICER_ACCEPT_DOC: { title: "Officer accepted a document", type: "success" },
   LOAN_DISBURSED: { title: "Loan disbursed", type: "success" },
   USER_CREATED: { title: "Staff login added", type: "info" },

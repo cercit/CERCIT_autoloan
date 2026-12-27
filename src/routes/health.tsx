@@ -33,6 +33,8 @@ const NAMES: Record<string, string> = {
   "/audit-log": "Audit log",
   fn_officer_decision: "Approve, reject or refer a case",
   fn_staff_application_review: "Open a case",
+  fn_assign_case: "Assign a case",
+  fn_assignable_officers: "Who can take a case",
   fn_list_applications_page: "Applications list",
   fn_staff_dashboard: "Dashboard figures",
   fn_staff_loan_portfolio: "Loan book figures",

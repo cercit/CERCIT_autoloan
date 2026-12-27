@@ -4611,6 +4611,68 @@ const asOperator = () => asApi("", "");
   failures += t.report();
 }
 
+// ---------------------------------------------------------------------------
+// 101: a manager or the Head assigns a case
+// ---------------------------------------------------------------------------
+{
+  const t = makeChecker("assign a case (101)");
+  const OFFICER = "22222222-2222-2222-2222-222222222222";
+  const OTHER = "10101010-0000-0000-0000-000000000101";
+  const MANAGER = "99999999-0000-0000-0000-000000000099";
+  const HEAD = "97979797-0000-0000-0000-000000000097";
+  const operator = async () => {
+    await db.query("reset role");
+    await asOperator();
+    await db.query("select set_config('request.jwt.claims', '', false)");
+  };
+  const as = async (sub) => {
+    await db.query("set role authenticated");
+    await asApi("authenticated", sub);
+    await db.query("select set_config('request.jwt.claims', $1, false)", [JSON.stringify({ sub, role: "authenticated" })]);
+  };
+  await operator();
+  await db.query("insert into users (email, full_name, role, auth_user_id) values ('other101@t.in', 'Officer Two', 'credit_officer', $1), ('mgr99@t.in', 'Manager 99', 'credit_manager', $2), ('head97@t.in', 'Head 97', 'credit_head', $3) on conflict do nothing", [OTHER, MANAGER, HEAD]);
+  const id = async (sub) => (await one("select id from users where auth_user_id = $1", [sub])).id;
+  const [o1, o2] = [await id(OFFICER), await id(OTHER)];
+  const viewer = (await one("select id from users where email = 'v@t.in'")).id;
+  await one("select fn_synthetic_generate(1, 59) as v");
+  const c = await one("select id, application_id from applications where origin = 'SYNTHETIC' and exists (select 1 from recommendations r where r.application_id = applications.id) limit 1");
+  await db.query("update applications set status = 'UNDER_REVIEW', assigned_officer_id = null where id = $1", [c.id]);
+  const assign = (to) => one("select fn_assign_case($1, $2) as v", [c.application_id, to]);
+  const open = () => db.query("select fn_staff_application_review($1)", [c.application_id]);
+
+  await as(OFFICER);
+  await t.rejects("an officer can't assign", () => assign(o1), /Only a manager or the Credit Head/);
+  await t.rejects("nor list who could take it", () => db.query("select fn_assignable_officers($1)", [c.application_id]), /Only a manager or the Credit Head/);
+  await as(MANAGER);
+  const list = (await one("select fn_assignable_officers($1) as v", [c.application_id])).v;
+  const ids = list.officers.map((x) => x.id);
+  t.equal("a manager sees both officers, and not the viewer", [ids.includes(o1), ids.includes(o2), ids.includes(viewer), list.can_assign], [true, true, false, true]);
+  await t.rejects("a login that can't decide can't be given a case", () => assign(viewer), /can't take the case/);
+  t.equal("the manager assigns it", (await assign(o2)).v.officer_name, "Officer Two");
+  await assign(o2);
+  await as(OFFICER);
+  await t.rejects("the first officer can no longer open it", open, /application not found/);
+  await t.rejects("nor decide it", () => db.query("select fn_officer_decision($1, 'MAYBE', 'please have a look')", [c.application_id]), /not assigned to you/);
+  await as(OTHER);
+  await t.ok("the one it went to can open it", open);
+  await t.ok("and refer it", () => db.query("select fn_officer_decision($1, 'MAYBE', 'please have a look')", [c.application_id]));
+  await as(HEAD);
+  const after = (await one("select fn_assignable_officers($1) as v", [c.application_id])).v;
+  t.equal("open cases are counted", [after.assigned_to, after.officers.find((x) => x.id === o2).open_cases], [o2, 1]);
+  await t.ok("the Head takes it back", () => assign(null));
+  await as(OFFICER);
+  await t.ok("then every officer sees it again", open);
+  await operator();
+  t.equal("two changes in the audit log; assigning to the same person adds none", (await db.query("select event_detail->>'message' as m from audit_events where event_type = 'CASE_ASSIGNED' and application_id = $1 order by created_at, id", [c.id])).rows.length, 2);
+  await db.query("update applications set status = 'APPROVED' where id = $1", [c.id]);
+  await as(HEAD);
+  await t.rejects("a decided case can't be assigned", () => assign(o1), /waiting for a decision/);
+  await operator();
+  await one("select fn_synthetic_purge() as v");
+  failures += t.report();
+}
+
 await db.close();
 if (failures) {
   console.log(`\n${failures} SQL test(s) failed`);
