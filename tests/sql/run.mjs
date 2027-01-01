@@ -3400,7 +3400,7 @@ const asOperator = () => asApi("", "");
   const gap = bands.map((b) => (b.band_label === "MAYBE" ? { ...b, score_band_max: b.score_band_max - 5 } : b));
   const withGap = (await one("select fn_rate_grid_draft_save($1, $2, $3) as v", [d.id, JSON.stringify(gap), JSON.stringify(d.categories)])).v;
   t.equal("a gap between bands is caught before approval", withGap.problems.some((p) => /gap/.test(p)), true);
-  await t.rejects("and the grid can't be sent with it", () => db.query("select fn_rate_grid_submit($1, current_date, 'A new base rate for the top band')", [d.id]), /fix the grid first/);
+  await t.rejects("and the grid can't be sent with it", () => db.query("select fn_rate_grid_submit($1, (now() at time zone 'Asia/Kolkata')::date, 'A new base rate for the top band')", [d.id]), /fix the grid first/);
   const ok = (await one("select fn_rate_grid_draft_save($1, $2, $3) as v", [d.id, JSON.stringify(bands), JSON.stringify(d.categories)])).v;
   t.equal("a whole grid has no problems", ok.problems, []);
   await one("select fn_rate_grid_submit($1, (now() at time zone 'Asia/Kolkata')::date, 'A new base rate for the top band') as v", [d.id]);
